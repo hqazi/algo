@@ -10,7 +10,7 @@ import { curatedCatalog, tickingClock } from '../teaching/test-support';
 import { memoryWorkspace } from '../teaching/workspace';
 import { SlugGuard } from '../tools/guard';
 import { buildTutorRegistry, type TutorToolContext } from '../tools/tutor-tools';
-import { renderExplanationPage, highlightPython, markdown } from './explanation';
+import { renderExplanationPage, highlightCode, highlightPython, markdown } from './explanation';
 import { buildSystemPrompt, compactReport, renderUserMessage, toolList } from './prompt';
 
 const refs = import.meta.glob<string>('../../../../content/references/*.md', {
@@ -221,7 +221,7 @@ describe('explanation page', () => {
     expect(() => renderExplanationPage({ ...content, optimal: {} }, meta, 'd')).toThrow(/idea/);
   });
 
-  it('highlights fenced code and leaves other languages plain', () => {
+  it('highlights fenced code, Rust and Go, and leaves other languages plain', () => {
     expect(markdown('Text\n\n```python\nx = 1\n```\nafter')).toBe(
       '<p>Text</p>\n<pre><code>x = <span class="tok-num">1</span></code></pre>\n<p>after</p>',
     );
@@ -230,7 +230,38 @@ describe('explanation page', () => {
       { ...meta, language: 'rust' },
       'd',
     );
-    expect(rust).toContain('<pre><code>fn f() -&gt; i64 { 1 }</code></pre>');
+    expect(rust).toContain(
+      '<pre><code><span class="tok-kw">fn</span> <span class="tok-fn">f</span>() -&gt; ' +
+        '<span class="tok-bi">i64</span> { <span class="tok-num">1</span> }</code></pre>',
+    );
     expect(highlightPython('a < b')).toBe('a &lt; b');
+    expect(markdown('```js\nlet x = 1\n```')).toBe('<pre><code>let x = 1</code></pre>');
+  });
+
+  it('scans Rust comments, strings, chars, lifetimes and suffixed numbers', () => {
+    expect(highlightCode('// hi\nlet c = \'a\'; let s: &\'a str = "x\\"y"; 10u32', 'rs')).toBe(
+      '<span class="tok-com">// hi</span>\n<span class="tok-kw">let</span> c = ' +
+        '<span class="tok-str">\'a\'</span>; <span class="tok-kw">let</span> s: &amp;\'a ' +
+        '<span class="tok-bi">str</span> = <span class="tok-str">"x\\"y"</span>; ' +
+        '<span class="tok-num">10u32</span>',
+    );
+    expect(highlightCode('r#"a"b"# /* c */', 'rust')).toBe(
+      '<span class="tok-str">r#"a"b"#</span> <span class="tok-com">/* c */</span>',
+    );
+  });
+
+  it('scans Go keywords, builtins, raw strings and definitions', () => {
+    expect(
+      highlightCode(
+        'func twoSum(nums []int) {\n\tm := make(map[int]int) // x\n\ts := `a`\n}',
+        'go',
+      ),
+    ).toBe(
+      '<span class="tok-kw">func</span> <span class="tok-fn">twoSum</span>(nums []' +
+        '<span class="tok-bi">int</span>) {\n\tm := <span class="tok-bi">make</span>(' +
+        '<span class="tok-kw">map</span>[<span class="tok-bi">int</span>]<span class="tok-bi">int</span>) ' +
+        '<span class="tok-com">// x</span>\n\ts := <span class="tok-str">`a`</span>\n}',
+    );
+    expect(highlightCode('x', 'js')).toBeNull();
   });
 });

@@ -2195,3 +2195,17 @@ left a choice.
 - The `library:write-article` invoke is replaced by the `library:write`
   stream (progress events, then the articles saved).
 
+
+**D-64 Rust and Go are highlighted, in the editor and in explanations** (2026-12-05; replaces the "Python only" lines of D-30 and T13's notes)
+
+- **Editor.** `@codemirror/lang-rust` 6.0.2 and `@codemirror/lang-go` 6.0.1
+  pinned (both well over 14 days old; they pull in `@lezer/rust` and
+  `@lezer/go`). They share the Python editor's highlight styles, so the
+  light and dark themes need no change. Go still indents with tabs.
+- **Explanation pages.** `highlightCode` in `core/tutor/explanation.ts`
+  extends the small Python scanner to Rust and Go (one C-like token
+  pattern: `//` and `/* */` comments, `"…"`, Rust raw `r#"…"#`, Go raw
+  `` `…` ``, char/rune literals, hex and suffixed numbers), with each
+  language's keywords, builtins and definers (`fn`, `func`, `struct`, …).
+  Fences tagged `rs`/`golang` count too; other languages stay plain.
+  Rust lifetimes (`'a`) are left uncoloured rather than read as chars.

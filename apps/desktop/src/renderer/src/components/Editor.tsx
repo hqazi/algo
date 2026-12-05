@@ -1,5 +1,5 @@
 /**
- * CodeMirror 6 with Python (ported from `dsa-tutor/web`). Uncontrolled:
+ * CodeMirror 6 with Python, Rust and Go (Python ported from `dsa-tutor/web`). Uncontrolled:
  * `value` is applied only when `docKey` changes (a new problem, a reset to the
  * starter, or an edit made in another editor), so typing never fights with
  * React state. Such replacements do not call `onChange`.
@@ -16,6 +16,8 @@ import { EditorView, keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { python } from '@codemirror/lang-python';
+import { rust } from '@codemirror/lang-rust';
+import { go } from '@codemirror/lang-go';
 import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark';
 import { emacs } from '@replit/codemirror-emacs';
 import { vim } from '@replit/codemirror-vim';
@@ -33,7 +35,7 @@ export interface EditorProps {
   label?: string;
   fontSize?: number | undefined;
   keymap?: EditorKeymap | undefined;
-  /** Python gets highlighting; Rust and Go are plain text for now (Go indents with tabs). */
+  /** Highlighting and indentation for the attempt's language (Go indents with tabs). */
   language?: 'python' | 'rust' | 'go' | undefined;
 }
 
@@ -44,8 +46,8 @@ function keymapExtension(k: EditorKeymap | undefined): Extension {
 }
 
 function languageExtension(language: EditorProps['language']): Extension {
-  if (language === 'go') return indentUnit.of('\t');
-  if (language === 'rust') return indentUnit.of('    ');
+  if (language === 'go') return [indentUnit.of('\t'), go()];
+  if (language === 'rust') return [indentUnit.of('    '), rust()];
   return [indentUnit.of('    '), python()];
 }
 

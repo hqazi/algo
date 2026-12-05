@@ -150,22 +150,107 @@ const PY_TOKEN =
  * `dsa-tutor`: good enough for colours, and never drops text.
  */
 export function highlightPython(code: string): string {
-  const src = code.replace(/\t/g, '    ').trimEnd();
+  return highlightCode(code, 'python')!;
+}
+
+const RS_KEYWORDS = new Set(
+  (
+    'as async await break const continue crate dyn else enum extern false fn for if impl in let loop ' +
+    'match mod move mut pub ref return self Self static struct super trait true type unsafe use where while'
+  ).split(' '),
+);
+const RS_BUILTINS = new Set(
+  (
+    'i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str String Vec Option ' +
+    'Some None Result Ok Err Box HashMap HashSet BTreeMap BTreeSet VecDeque BinaryHeap println print ' +
+    'vec format panic assert assert_eq'
+  ).split(' '),
+);
+const GO_KEYWORDS = new Set(
+  (
+    'break case chan const continue default defer else fallthrough for func go goto if import interface ' +
+    'map package range return select struct switch type var true false nil iota'
+  ).split(' '),
+);
+const GO_BUILTINS = new Set(
+  (
+    'append cap clear close complex copy delete imag len make max min new panic print println real recover ' +
+    'bool byte complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string ' +
+    'uint uint8 uint16 uint32 uint64 uintptr any'
+  ).split(' '),
+);
+// Comments; strings (Rust raw r"..."/r#"..."#, Go raw `...`, "..." and char/rune
+// literals); numbers (hex, binary, suffixes such as 10u32); names.
+const C_TOKEN =
+  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(b?r(#*)"[\s\S]*?"\3|`[^`]*`|b?"(?:\\.|[^"\\])*"|b?'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])')|(\b(?:0[xX][\da-fA-F_]+|0[bBoO][\d_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)(?:[iuf](?:8|16|32|64|128|size))?\b)|([A-Za-z_]\w*)/g;
+
+interface Lexicon {
+  token: RegExp;
+  keywords: Set<string>;
+  builtins: Set<string>;
+  /** Names after these are definitions (`tok-fn`). */
+  definers: Set<string>;
+}
+const LEXICONS: Record<string, Lexicon> = {
+  python: {
+    token: PY_TOKEN,
+    keywords: PY_KEYWORDS,
+    builtins: PY_BUILTINS,
+    definers: new Set(['def', 'class']),
+  },
+  rust: {
+    token: C_TOKEN,
+    keywords: RS_KEYWORDS,
+    builtins: RS_BUILTINS,
+    definers: new Set(['fn', 'struct', 'enum', 'trait', 'type']),
+  },
+  go: {
+    token: C_TOKEN,
+    keywords: GO_KEYWORDS,
+    builtins: GO_BUILTINS,
+    definers: new Set(['func', 'type']),
+  },
+};
+const LANG_ALIASES: Record<string, string> = {
+  '': 'python',
+  py: 'python',
+  python: 'python',
+  rs: 'rust',
+  rust: 'rust',
+  go: 'go',
+  golang: 'go',
+};
+
+/**
+ * Python, Rust or Go tokens wrapped in the same spans as {@link highlightPython}
+ * (`py`, `rs` and `golang` also accepted); `null` for any other language. A
+ * small scanner: good enough for colours, never drops text.
+ */
+export function highlightCode(code: string, lang: string): string | null {
+  const name = LANG_ALIASES[lang.toLowerCase()];
+  if (!name) return null;
+  const lex = LEXICONS[name]!;
+  const src = (name === 'python' ? code.replace(/\t/g, '    ') : code).trimEnd();
   let out = '';
   let pos = 0;
   let prev = '';
-  for (const m of src.matchAll(PY_TOKEN)) {
+  for (const m of src.matchAll(lex.token)) {
     out += escapeText(src.slice(pos, m.index));
-    const [text, com, str, num, name] = m;
+    const text = m[0];
+    const [com, str] = [m[1], m[2]];
+    // The Python pattern has num and name at groups 3 and 4; the C-like one
+    // has a back-reference group at 3, so they sit at 4 and 5.
+    const num = lex.token === PY_TOKEN ? m[3] : m[4];
+    const ident = lex.token === PY_TOKEN ? m[4] : m[5];
     let cls: string | null = null;
     if (com) cls = 'com';
     else if (str) cls = 'str';
     else if (num) cls = 'num';
-    else if (name) {
-      if (PY_KEYWORDS.has(name)) cls = 'kw';
-      else if (prev === 'def' || prev === 'class') cls = 'fn';
-      else if (PY_BUILTINS.has(name)) cls = 'bi';
-      prev = name;
+    else if (ident) {
+      if (lex.keywords.has(ident)) cls = 'kw';
+      else if (lex.definers.has(prev)) cls = 'fn';
+      else if (lex.builtins.has(ident)) cls = 'bi';
+      prev = ident;
     }
     out += cls ? `<span class="tok-${cls}">${escapeText(text)}</span>` : escapeText(text);
     pos = m.index + text.length;
@@ -174,9 +259,7 @@ export function highlightPython(code: string): string {
 }
 
 export function codeBlock(code: string, lang = 'python'): string {
-  const body = ['python', 'py', ''].includes(lang)
-    ? highlightPython(code)
-    : escapeText(code.replace(/\n+$/, ''));
+  const body = highlightCode(code, lang) ?? escapeText(code.replace(/\n+$/, ''));
   return `<pre><code>${body}</code></pre>`;
 }
 

@@ -65,5 +65,9 @@
     "react-dom": "19.3.1",
     "vite": "8.3.6",
     "zod": "4.6.7"
+  },
+  "dependencies": {
+    "@codemirror/lang-go": "6.0.1",
+    "@codemirror/lang-rust": "6.0.2"
   }
 }
